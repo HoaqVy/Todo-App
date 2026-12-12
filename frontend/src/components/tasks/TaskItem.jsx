@@ -1,0 +1,64 @@
+
+import { CalendarDays, Flag } from "lucide-react";
+
+const priorityStyles = {
+    High: "bg-red-50 text-red-600",
+    Medium: "bg-amber-50 text-amber-600",
+    Low: "bg-green-50 text-green-600",
+};
+
+const TaskItem = ({ task }) => {
+    const isCompleted = task.status === "Completed";
+
+    return (
+        <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:shadow-sm">
+            {/* Checkbox */}
+            <input
+                type="checkbox"
+                checked={isCompleted}
+                readOnly
+                aria-label={`Mark ${task.title} as completed`}
+                className="h-4 w-4 cursor-pointer accent-violet-600"
+            />
+
+            {/* Task Information */}
+            <div className="min-w-0 flex-1">
+                <h3
+                    className={`truncate text-sm font-semibold ${isCompleted
+                            ? "text-slate-400 line-through"
+                            : "text-slate-800"
+                        }`}
+                >
+                    {task.title}
+                </h3>
+
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-400">
+                    <span className="flex items-center gap-1">
+                        <CalendarDays size={14} />
+                        {task.dueDate || "No due date"}
+                    </span>
+
+                    <span className="flex items-center gap-1">
+                        <Flag size={14} />
+                        {task.priority}
+                    </span>
+                </div>
+            </div>
+
+            {/* Status */}
+            <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                {task.status === "Todo" ? "To Do" : task.status}
+            </span>
+
+            {/* Priority */}
+            <span
+                className={`hidden shrink-0 rounded-full px-3 py-1 text-xs font-medium sm:inline-flex ${priorityStyles[task.priority] || "bg-slate-100 text-slate-500"
+                    }`}
+            >
+                {task.priority}
+            </span>
+        </div>
+    );
+};
+
+export default TaskItem;
