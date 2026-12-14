@@ -4,7 +4,9 @@ import {
     getMe,
     login,
     register,
-    updateProfile
+    sendVerificationEmail,
+    updateProfile,
+    verifyEmail
 } from "../controllers/authController.js"
 import protect from "../middleware/authMiddleware.js"
 
@@ -17,5 +19,7 @@ router.post("/login", login)
 router.get("/me", protect, getMe)
 router.put("/change-password", protect, changePassword)
 router.put("/profile", protect, updateProfile)
+router.get("/verify-email", verifyEmail)
+router.post("/resend-verification", sendVerificationEmail);
 
 export default router

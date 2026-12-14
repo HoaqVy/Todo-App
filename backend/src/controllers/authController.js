@@ -1,8 +1,10 @@
 
 import jwt from "jsonwebtoken";
-import User from "../models/User.js";
+import crypto from "crypto";
 
-import bcrypt from "bcryptjs";
+import User from "../models/User.js";
+import transporter from "../services/emailServices.js";
+
 
 
 // Generate JWT Token
@@ -121,6 +123,7 @@ export const register = async (req, res) => {
         const existingUser = await User.findOne({
             email: normalizedEmail
         })
+        
         if (existingUser) {
             return res.status(409).json({
                 success: false,
@@ -128,18 +131,54 @@ export const register = async (req, res) => {
             })
         }
 
-        //create new user 
-        // password is automatically hashed by User Model
+        // Generate email verification token
+        const verificationToken = crypto.randomBytes(32).toString("hex")
+
+        //Hash token befor storing it in database
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(verificationToken)
+            .digest("hex")
+
+        //create new user
         const user = await User.create({
             name: normalizedName,
             email: normalizedEmail,
             password,
-            emailVerified: false
+            emailVerified: false,
+            emailVerificationToken: hashedToken,
+            emailVerificationExpires: Date.now() + 15 * 60 * 1000
         })
+
+        //Create verification link
+        const verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`
+
+        //send verification email
+        try {
+            await transporter.sendMail({
+                from: `"Todo App" <${process.env.SMTP_USER}>`,
+                to: user.email,
+                subject: "Verify Your Todo App Account",
+                html: `
+        <h1>Welcome to TODO APP!</h1>
+        <p>Please click the link below to verify your email address:</p>
+        <a href="${verificationUrl}">Verify Email</a>
+        <p>This link will expire in 15 minutes.</p>
+    `
+            });
+
+        } catch (emailError) {
+            console.error("Verification email error:", emailError)
+
+            return res.status(503).json({
+                success: false,
+                message: "Account created, but verification email could not be start. Please try sending the verification email again."
+            })
+        }
 
         return res.status(201).json({
             success: true,
-            message: "Account created successfully. Please verify your email",
+            message: "Account created successfully. Please check your email to verify your account",
             user: {
                 id: user._id,
                 name: user.name,
@@ -174,7 +213,7 @@ export const getMe = async (req, res) => {
                 id: req.user._id,
                 name: req.user.name,
                 email: req.user.email,
-                avatar: req.user.avata || "",
+                avatar: req.user.avatar || "",
                 bio: req.user.bio || "",
                 preferences: req.user.preferences
             }
@@ -183,7 +222,7 @@ export const getMe = async (req, res) => {
         console.error("Get current user error: ", error);
 
         return res.status(500).json({
-            succe: false,
+            success: false,
             message: "Server error. Please try again later"
         })
     }
@@ -196,7 +235,7 @@ export const changePassword = async (req, res) => {
 
         //validate required fields 
         if (!currentPassword || !newPassword || !confirmPassword) {
-            return req.status(400).json({
+            return res.status(400).json({
                 success: false,
                 message: "Please provide all required fields"
             })
@@ -219,7 +258,7 @@ export const changePassword = async (req, res) => {
         }
 
         //prevent using the same password
-        if (confirmPassword === newPassword) {
+        if (currentPassword === newPassword) {
             return res.status(400).json({
                 success: false,
                 message: "New password must be different from current password."
@@ -323,7 +362,7 @@ export const updateProfile = async (req, res) => {
                 id: user._id,
                 name: user.name,
                 email: user.email,
-                avata: user.avatar,
+                avatar: user.avatar,
                 bio: user.bio,
                 preferences: user.preferences
             }
@@ -337,5 +376,177 @@ export const updateProfile = async (req, res) => {
             message: "Server error. Please try again later."
         })
 
+    }
+}
+
+//send email verification 
+export const sendVerificationEmail = async (req, res) => {
+    try {
+        const { email } = req.body
+
+        if (!email || typeof email !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Email is required"
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+
+        const user = await User.findOne({
+            email: normalizedEmail
+        })
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found."
+            })
+        }
+
+        if (user.emailVerified) {
+            return res.status(400).json({
+                success: false,
+                message: "Email has already been verified."
+            })
+        }
+
+
+        const now = Date.now();
+        const resendWindow = 60 * 60 * 1000; // 1 hour
+        const resendCooldown = 60 * 1000; // 60 seconds
+        const maxResendCount = 5;
+
+        // Check cooldown
+        if (
+            user.emailVerificationLastSentAt &&
+            now - new Date(user.emailVerificationLastSentAt).getTime() < resendCooldown
+        ) {
+            return res.status(429).json({
+                success: false,
+                message: "Please wait 60 seconds before requesting another verification email."
+            });
+        }
+
+        // Reset resend window if expired
+        if (
+            !user.emailVerificationResendWindowStart ||
+            now - new Date(user.emailVerificationResendWindowStart).getTime() >= resendWindow
+        ) {
+            user.emailVerificationResendWindowStart = new Date(now);
+            user.emailVerificationResendCount = 0;
+        }
+
+        // Check maximum resend count
+        if (user.emailVerificationResendCount >= maxResendCount) {
+            return res.status(429).json({
+                success: false,
+                message: "You have reached the maximum number of resend requests. Please try again later."
+            });
+        }
+
+
+        //Generate verification token 
+        const verificationToken = crypto.randomBytes(32).toString("hex")
+
+        //hash token before saving
+        user.emailVerificationToken = crypto
+            .createHash("sha256")
+            .update(verificationToken)
+            .digest("hex")
+
+        //token expires in 15 minutes
+        user.emailVerificationExpires = Date.now() + 15 * 60 * 1000
+
+        await user.save()
+
+        // Send verification email
+        const verificationUrl =
+            `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+
+
+        await transporter.sendMail({
+            from: `"Todo App" <${process.env.SMTP_USER}>`,
+            to: user.email,
+            subject: "Verify Your TODO APP Account",
+            html: `
+        <h1>Welcome to TODO APP!</h1>
+        <p>Please click the link below to verify your email address:</p>
+        <a href="${verificationUrl}">Verify Email</a>
+        <p>This link will expire in 15 minutes.</p>
+    `
+        });
+
+        // Update resend information after successful email delivery
+        user.emailVerificationLastSentAt = new Date(now);
+        user.emailVerificationResendCount += 1;
+
+        await user.save();
+
+
+        return res.status(200).json({
+            success: true,
+            message: "Verifivation email sent successfully!"
+        })
+    } catch (error) {
+        console.error("Send verification email error.", error)
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to send verification email."
+        })
+    }
+}
+
+//Verify Email
+export const verifyEmail = async (req, res) => {
+    try {
+        const { token } = req.query
+
+        //validate token
+        if (!token) {
+            return res.status(400).json({
+                success: false,
+                message: "Verification token is required"
+            })
+        }
+
+        //hash token
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex")
+
+        //find user with valid token
+        const user = await User.findOne({
+            emailVerificationToken: hashedToken,
+            emailVerificationExpires: { $gt: Date.now() }
+        })
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or expired verification link"
+            })
+        }
+
+        //verify email
+        user.emailVerified = true
+        user.emailVerificationToken = undefined
+        user.emailVerificationExpires = undefined
+
+        await user.save()
+
+        return res.status(200).json({
+            success: true,
+            message: "Email verified successfully. You can now log in."
+        })
+    } catch (error) {
+        console.error("Verify email error:", error)
+
+        return res.status(500).json({
+            success: false,
+            message: "Server error. Please try again later."
+        })
     }
 }

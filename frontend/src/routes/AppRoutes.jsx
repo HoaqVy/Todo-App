@@ -13,6 +13,7 @@ import Categories from "../pages/categories/Categories";
 import Projects from "../pages/projects/Projects";
 import Profile from "../pages/profile/Profile";
 import Settings from "../pages/settings/Settings";
+import VerifyEmail from "../pages/auth/VerifyEmail";
 
 const AppRoutes = () => {
     return (
@@ -43,6 +44,7 @@ const AppRoutes = () => {
             <Route path="/forgot-password" element={<div>Forgot Password Page</div>} />
             <Route path="/verify-otp" element={<div>Verify OTP Page</div>} />
             <Route path="/reset-password" element={<div>Reset Password Page</div>} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

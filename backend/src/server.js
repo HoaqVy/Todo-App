@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 
 import authRoutes from "./routes/authRoutes.js";
+import { verifyEmailConnection } from "./services/emailServices.js";
 
 dotenv.config();
 
@@ -46,6 +47,7 @@ const startServer = async () => {
         await connectDB();
 
         const PORT = process.env.PORT || 5000;
+        await verifyEmailConnection()
 
         app.listen(PORT, () => {
             console.log(
