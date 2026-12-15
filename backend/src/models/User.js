@@ -68,6 +68,22 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    //Password reset OTP
+    resetPasswordOTP: {
+      type: String,
+      default: null
+    },
+
+    resetPasswordOTPExpires: {
+      type: Date,
+      default: null
+    },
+
+    resetPasswordVerified: {
+      type: Boolean,
+      default: false
+    },
+
     // User Preferences
     preferences: {
       theme: {

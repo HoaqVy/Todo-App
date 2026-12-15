@@ -1,12 +1,15 @@
 import express from "express"
 import {
     changePassword,
+    forgotPassword,
     getMe,
     login,
     register,
+    resetPassword,
     sendVerificationEmail,
     updateProfile,
-    verifyEmail
+    verifyEmail,
+    verifyOTP
 } from "../controllers/authController.js"
 import protect from "../middleware/authMiddleware.js"
 
@@ -21,5 +24,8 @@ router.put("/change-password", protect, changePassword)
 router.put("/profile", protect, updateProfile)
 router.get("/verify-email", verifyEmail)
 router.post("/resend-verification", sendVerificationEmail);
+router.post("/forgot-password", forgotPassword)
+router.post("/verify-otp", verifyOTP)
+router.post("/reset-password", resetPassword)
 
 export default router

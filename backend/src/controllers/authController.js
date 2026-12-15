@@ -5,8 +5,6 @@ import crypto from "crypto";
 import User from "../models/User.js";
 import transporter from "../services/emailServices.js";
 
-
-
 // Generate JWT Token
 const generateToken = (userId) => {
     return jwt.sign(
@@ -123,7 +121,7 @@ export const register = async (req, res) => {
         const existingUser = await User.findOne({
             email: normalizedEmail
         })
-        
+
         if (existingUser) {
             return res.status(409).json({
                 success: false,
@@ -548,5 +546,231 @@ export const verifyEmail = async (req, res) => {
             success: false,
             message: "Server error. Please try again later."
         })
+    }
+}
+
+//Forgot password
+export const forgotPassword = async (req, res) => {
+    try {
+        const { email } = req.body
+
+        //validate email
+        if (!email || typeof email !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Email is required."
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+
+        //Find user
+        const user = await User.findOne({
+            email: normalizedEmail
+        })
+
+        //Avoid exposing whether an email exists
+        if (!user) {
+            return res.status(200).json({
+                success: true,
+                message: "If your email is registered, an OTP has been sent."
+            })
+        }
+
+        //Generate 6-digit OTP
+        const otp = crypto.randomInt(100000, 1000000).toString()
+
+        //hash OTP before storing
+        const hashedOTP = crypto
+            .createHash("sha256")
+            .update(otp)
+            .digest("hex")
+
+        //Save OTP and expiration time
+        user.resetPasswordOTP = hashedOTP;
+        user.resetPasswordOTPExpires = new Date(Date.now() + 5 * 60 * 1000)
+        user.resetPasswordVerified = false
+
+        await user.save()
+
+        try {
+            //Send OTP Email
+            await transporter.sendMail({
+                from: `"Todo App" <${process.env.SMTP_USER}>`,
+                to: user.email,
+                subject: "Reset Your Todo App Password",
+                html: `
+                    <h2>Password Reset Request</h2>
+                    <p>Your OTP code is:</p>
+                    <h1 style="letter-spacing: 5px">${otp}</h1>
+                    <p>This code will expire in 5 minutes.</p>
+                    <p>If you did not request a password reset, please ignore this email.</p>
+                `
+            })
+        } catch (emailError) {
+            console.error("Forgot password email error: ", emailError)
+
+            //Clear OTP if email delivery fails
+            user.resetPasswordOTP = null
+            user.resetPasswordOTPExpires = null
+            user.resetPasswordVerified = false
+
+            await user.save()
+
+            return res.status(500).json({
+                success: false,
+                message: "Unable to send OTP email. Please try again later."
+            })
+        }
+        return res.status(200).json({
+            success: true,
+            message: "If your email is registered, an OTP has been sent."
+        })
+    } catch (error) {
+        console.error("Forgot password error:", error)
+
+        return res.status(500).json({
+            success: false,
+            message: "Server error. Please try again later."
+        })
+    }
+}
+
+//Verify Password Reset OTP
+export const verifyOTP = async (req, res) => {
+    try {
+        const { email, otp } = req.body
+
+        //validate required fields
+        if (!email || !otp) {
+            return res.status(400).json({
+                success: false,
+                message: "Email and OTP are required"
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+
+        //Find user
+        const user = await User.findOne({
+            email: normalizedEmail
+        })
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid or expired OTP"
+            })
+        }
+        //Check OTP expiration
+        if (
+            !user.resetPasswordOTP ||
+            !user.resetPasswordOTPExpires ||
+            user.resetPasswordOTPExpires.getTime() < Date.now()
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "OTP is invalid or has expired"
+            })
+        }
+
+        //hash submitted OTP
+        const hashedOTP = crypto
+            .createHash("sha256")
+            .update(String(otp))
+            .digest("hex")
+
+        //Compare OTP
+        if (hashedOTP !== user.resetPasswordOTP) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid OTP.",
+            });
+        }
+
+        //Mark OTP as verified
+        user.resetPasswordVerified = true
+
+        //Clean OTP value, retain expiration for reset authorization
+        user.resetPasswordOTP = null
+
+        await user.save()
+
+        return res.status(200).json({
+            success: true,
+            message: "OTP verified successfully. You can now reset your password."
+        })
+    } catch (error) {
+        console.error("Verify OTP error:", error)
+        return res.status(500).json({
+            success: false,
+            message: "Server error. Please try again later."
+        })
+    }
+}
+
+//Reset password
+export const resetPassword = async (req, res) => {
+    try {
+        const { email, newPassword, confirmPassword } = req.body
+
+        //validate required fields
+        if (!email || !newPassword || !confirmPassword) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide all required fields."
+            })
+        }
+
+        //validate password length
+        if (newPassword !== confirmPassword) {
+            return res.status(400).json({
+                success: false,
+                message: "Passwords do not match"
+            })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+
+        const user = await User.findOne({
+            email: normalizedEmail
+        })
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "User not found"
+            })
+        }
+
+        if (
+            !user.resetPasswordVerified ||
+            !user.resetPasswordOTPExpires ||
+            user.resetPasswordOTPExpires.getTime() < Date.now()
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "OTP verification is required or has expired"
+            })
+        }
+
+        user.password = newPassword
+
+        user.resetPasswordOTP = null;
+        user.resetPasswordOTPExpires = null;
+        user.resetPasswordVerified = false;
+
+        await user.save()
+
+        return res.status(200).json({
+            success: true,
+            message: "Password reset successfully. Please log in with your new password."
+        })
+    } catch (error) {
+        console.error("Reset password error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Server error. Please try again later.",
+        });
     }
 }
