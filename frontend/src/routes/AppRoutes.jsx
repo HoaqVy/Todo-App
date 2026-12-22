@@ -20,6 +20,9 @@ import Settings from "../pages/settings/Settings";
 import VerifyEmail from "../pages/auth/VerifyEmail";
 import Login from "../pages/auth/Login";
 import Register from "../pages/auth/Register";
+import ForgotPassword from "../pages/auth/ForgotPassword";
+import VerifyOTP from "../pages/auth/VerifyOTP";
+import ResetPassword from "../pages/auth/ResetPassword";
 
 const AppRoutes = () => {
     return (
@@ -28,9 +31,9 @@ const AppRoutes = () => {
             <Route element={<AuthLayout />}>
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
-                <Route path="/forgot-password" element={<div>Forgot Password Page</div>} />
-                <Route path="/verify-otp" element={<div>Verify OTP Page</div>} />
-                <Route path="/reset-password" element={<div>Reset Password Page</div>} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/verify-otp" element={<VerifyOTP />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
             </Route>
 
             {/* Email Verification */}

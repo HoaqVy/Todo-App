@@ -20,3 +20,26 @@ export const getMe = async () => {
 
     return response.data
 }
+
+export const forgotPassword = async (email) => {
+    const response = await api.post("/auth/forgot-password", { email })
+    return response.data
+}
+
+export const verifyOTP = async (email, otp) => {
+    const response = await api.post("/auth/verify-otp", {
+        email,
+        otp,
+    });
+    return response.data;
+};
+
+export const resetPassword = async (email, newPassword, confirmPassword) => {
+    const response = await api.post("/auth/reset-password", {
+        email,
+        newPassword,
+        confirmPassword
+    })
+
+    return response.data
+}
