@@ -2,15 +2,18 @@
 import { useState } from "react";
 import { Camera, UserRound, Mail, Save } from "lucide-react";
 import toast from "react-hot-toast";
+import { useAuth } from "../../context/AuthContext";
+import { updateProfile } from "../../services/authService";
 
 const Profile = () => {
-    const [profile, setProfile] = useState({
-        name: "Alex Morgan",
-        email: "alex.morgan@example.com",
-        bio: "Productivity enthusiast who loves staying organized.",
-    });
+    const { user, updateAuthUser } = useAuth()
+    const [loading, setLoading] = useState(false)
 
-    const [formData, setFormData] = useState(profile);
+    const [formData, setFormData] = useState({
+        name: user?.name || "",
+        email: user?.email || "",
+        bio: user?.bio || ""
+    })
 
     const handleChange = (event) => {
         const { name, value } = event.target;
@@ -21,16 +24,42 @@ const Profile = () => {
         }));
     };
 
-    const handleSubmit = (event) => {
+    const handleSubmit = async (event) => {
         event.preventDefault();
 
-        if (!formData.name.trim() || !formData.email.trim()) {
-            toast.error("Name and email are required.");
+        if (!formData.name.trim()) {
+            toast.error("Name is required.");
             return;
         }
 
-        setProfile(formData);
-        toast.success("Profile updated successfully.");
+        try {
+            setLoading(true
+
+            )
+            const response = await updateProfile({
+                name: formData.name.trim(),
+                bio: formData.bio.trim(),
+            });
+
+            // Update AuthContext and browser storage
+            updateAuthUser(response.user);
+
+            // Sync form data with updated user
+            setFormData({
+                name: response.user.name,
+                email: response.user.email,
+                bio: response.user.bio || "",
+            });
+
+            toast.success("Profile updated successfully.");
+        } catch (error) {
+            toast.error(
+                error.response?.data?.message ||
+                "Unable to update profile."
+            );
+        } finally {
+            setLoading(false)
+        }
     };
 
     return (
@@ -68,11 +97,11 @@ const Profile = () => {
 
                     <div className="text-center sm:text-left">
                         <h2 className="text-xl font-bold text-slate-800">
-                            {profile.name}
+                            {formData.name}
                         </h2>
 
                         <p className="mt-1 text-sm text-slate-500">
-                            {profile.email}
+                            {formData.email}
                         </p>
 
                         <p className="mt-2 text-xs text-slate-400">
@@ -148,6 +177,7 @@ const Profile = () => {
                                 value={formData.email}
                                 onChange={handleChange}
                                 required
+                                readOnly
                                 className="h-11 w-full rounded-lg border border-slate-200 pl-10 pr-3 text-sm focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
                             />
                         </div>
@@ -179,6 +209,7 @@ const Profile = () => {
                 <div className="mt-6 flex justify-end border-t border-slate-100 pt-5">
                     <button
                         type="submit"
+                        disabled={loading}
                         className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700"
                     >
                         <Save size={17} />

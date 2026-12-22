@@ -329,17 +329,18 @@ export const updateProfile = async (req, res) => {
         }
 
         //update bio
-        if (bio !== undefined) {
-            if (typeof bio !== "string" || bio.length > 300) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Bio must not exceed 300 characters."
-                })
-            }
-            user.bio = bio.trim()
+        const trimmedBio = bio.trim();
+
+        if (trimmedBio.length > 300) {
+            return res.status(400).json({
+                success: false,
+                message: "Bio must not exceed 300 characters."
+            });
         }
 
-        //update avata
+        user.bio = trimmedBio;
+
+        //update avatar
         if (avatar !== undefined) {
             if (typeof avatar !== "string") {
                 return res.status(400).json({

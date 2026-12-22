@@ -40,6 +40,17 @@ export const AuthProvider = ({ children }) => {
         setUser(null)
     }
 
+    //Update authenticated user
+    const updateAuthUser = (updatedUser) => {
+        setUser(updatedUser)
+
+        const storage = localStorage.getItem("token")
+            ? localStorage
+            : sessionStorage
+
+        storage.setItem("user", JSON.stringify(updatedUser))
+    }
+
     useEffect(() => {
         const verifyToken = async () => {
             const storedToken = localStorage.getItem("token") || sessionStorage.getItem("token")
@@ -73,6 +84,7 @@ export const AuthProvider = ({ children }) => {
         loading,
         setUser,
         setToken,
+        updateAuthUser,
         logout
     }
 
