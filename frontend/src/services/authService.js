@@ -21,6 +21,16 @@ export const getMe = async () => {
     return response.data
 }
 
+export const changePassword = async (
+    currentPassword, newPassword, confirmPassword
+) => {
+    const response = await api.put("/auth/change-password", {
+        currentPassword, newPassword, confirmPassword
+    })
+
+    return response.data
+}
+
 export const forgotPassword = async (email) => {
     const response = await api.post("/auth/forgot-password", { email })
     return response.data
