@@ -4,6 +4,7 @@ import crypto from "crypto";
 
 import User from "../models/User.js";
 import transporter from "../services/emailServices.js";
+import { uploadImage } from "../services/cloudinaryService.js";
 
 // Generate JWT Token
 const generateToken = (userId) => {
@@ -302,45 +303,54 @@ export const changePassword = async (req, res) => {
     }
 }
 
-//update profile
+// Update Profile
 export const updateProfile = async (req, res) => {
     try {
-        const { name, bio, avatar } = req.body
+        const { name, bio, avatar } = req.body;
 
-        const user = await User.findById(req.user._id)
+        const user = await User.findById(req.user._id);
 
         if (!user) {
             return res.status(404).json({
                 success: false,
-                message: "User not found"
-            })
+                message: "User not found.",
+            });
         }
 
-        //update name
+        // Update name
         if (name !== undefined) {
             if (typeof name !== "string" || !name.trim()) {
                 return res.status(400).json({
                     success: false,
-                    message: "Name cannot be empty"
-                })
+                    message: "Name cannot be empty.",
+                });
             }
 
-            user.name = name.trim()
+            user.name = name.trim();
         }
 
-        //update bio
-        const trimmedBio = bio.trim();
+        // Update bio
+        if (bio !== undefined) {
+            if (typeof bio !== "string") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid bio value.",
+                });
+            }
 
-        if (trimmedBio.length > 300) {
-            return res.status(400).json({
-                success: false,
-                message: "Bio must not exceed 300 characters."
-            });
+            const trimmedBio = bio.trim();
+
+            if (trimmedBio.length > 300) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Bio must not exceed 300 characters.",
+                });
+            }
+
+            user.bio = trimmedBio;
         }
 
-        user.bio = trimmedBio;
-
-        //update avatar
+        // Update avatar
         if (avatar !== undefined) {
             if (typeof avatar !== "string") {
                 return res.status(400).json({
@@ -352,7 +362,7 @@ export const updateProfile = async (req, res) => {
             user.avatar = avatar.trim();
         }
 
-        await user.save()
+        await user.save();
 
         return res.status(200).json({
             success: true,
@@ -363,18 +373,65 @@ export const updateProfile = async (req, res) => {
                 email: user.email,
                 avatar: user.avatar,
                 bio: user.bio,
-                preferences: user.preferences
-            }
-        })
-    }
-    catch (error) {
-        console.error("Update profile error", error)
+                preferences: user.preferences,
+            },
+        });
+    } catch (error) {
+        console.error("Update profile error:", error);
 
         return res.status(500).json({
             success: false,
-            message: "Server error. Please try again later."
-        })
+            message: "Server error. Please try again later.",
+        });
+    }
+};
 
+//Update avatar
+export const uploadAvatar = async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({
+                success: false,
+                message: "Please select an image."
+            })
+        }
+
+        //upload image to cloudinary
+        const uploadedImage = await uploadImage(req.file.buffer)
+
+        const user = await User.findById(req.user._id)
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "User not found."
+            })
+        }
+
+        //upalod avatar url
+        user.avatar = uploadedImage.url
+
+        await user.save()
+
+        return res.status(200).json({
+            success: true,
+            message: "Avatar uploaded successfully",
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                avatar: user.avatar,
+                bio: user.bio,
+                preferences: user.preferences
+            }
+        })
+    } catch (error) {
+        console.error("Upload avatar error:", error)
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to upload avatar. Please try again"
+        })
     }
 }
 

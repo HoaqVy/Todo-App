@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Camera, UserRound, Mail, Save } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
-import { updateProfile } from "../../services/authService";
+import { updateProfile, uploadAvatar } from "../../services/authService";
+import { useRef } from "react";
 
 const Profile = () => {
     const { user, updateAuthUser } = useAuth()
@@ -15,6 +16,11 @@ const Profile = () => {
         bio: user?.bio || ""
     })
 
+    const avatarInputRef = useRef(null)
+
+    const [selectedAvatar, setSelectedAvatar] = useState(null)
+    const [avatarPreview, setAvatarPreview] = useState(user?.avatar || "")
+
     const handleChange = (event) => {
         const { name, value } = event.target;
 
@@ -23,6 +29,58 @@ const Profile = () => {
             [name]: value,
         }));
     };
+
+    const handleAvatarChange = (event) => {
+        const file = event.target.files[0];
+
+        if (!file) return
+
+        //validate image type
+        if (!file.type.startsWith("image/")) {
+            toast.error("Please select a valid image.");
+            return;
+        }
+
+        // Validate file size (5MB)
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error("Image size must not exceed 5MB.");
+            return;
+        }
+
+        setSelectedAvatar(file);
+
+        const reader = new FileReader();
+
+        reader.onloadend = () => {
+            setAvatarPreview(reader.result);
+        };
+
+        reader.readAsDataURL(file)
+    }
+
+    const handleUploadAvatar = async () => {
+        if (!selectedAvatar) {
+            toast.error("Please select an image first.")
+            return
+        }
+        try {
+            setLoading(true)
+            const response = await uploadAvatar(selectedAvatar)
+
+            updateAuthUser(response.user)
+
+            setAvatarPreview(response.user.avatar)
+            setSelectedAvatar(null)
+
+            toast.success("Avatar uploađe successfully.")
+        } catch (error) {
+            toast.error(
+                error.response?.data?.message || "Unable to upload avatar."
+            )
+        } finally {
+            setLoading(false)
+        }
+    }
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -33,9 +91,7 @@ const Profile = () => {
         }
 
         try {
-            setLoading(true
-
-            )
+            setLoading(true)
             const response = await updateProfile({
                 name: formData.name.trim(),
                 bio: formData.bio.trim(),
@@ -79,20 +135,35 @@ const Profile = () => {
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div className="flex flex-col items-center gap-4 sm:flex-row">
                     <div className="relative">
-                        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-violet-100 text-violet-600">
-                            <UserRound size={42} />
+                        <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-violet-100 text-violet-600">
+                            {avatarPreview ? (
+                                <img
+                                    src={avatarPreview}
+                                    alt="Profile Avatar"
+                                    className="h-full w-full object-cover"
+                                />
+                            ) : (
+                                <UserRound size={42} />
+                            )}
                         </div>
+                        <input
+                            ref={avatarInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleAvatarChange}
+                        />
+
 
                         <button
                             type="button"
                             aria-label="Change profile picture"
-                            onClick={() =>
-                                toast("Avatar upload will be available later.")
-                            }
+                            onClick={() => avatarInputRef.current?.click()}
                             className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-violet-600 text-white hover:bg-violet-700"
                         >
                             <Camera size={15} />
                         </button>
+
                     </div>
 
                     <div className="text-center sm:text-left">
@@ -109,6 +180,16 @@ const Profile = () => {
                         </p>
                     </div>
                 </div>
+                {selectedAvatar && (
+                    <button
+                        type="button"
+                        onClick={handleUploadAvatar}
+                        disabled={loading}
+                        className="mt-4 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        {loading ? "Uploading..." : "Upload Avatar"}
+                    </button>
+                )}
             </div>
 
             {/* Profile Form */}
@@ -205,15 +286,17 @@ const Profile = () => {
                     </div>
                 </div>
 
+
                 {/* Submit */}
                 <div className="mt-6 flex justify-end border-t border-slate-100 pt-5">
+
                     <button
                         type="submit"
                         disabled={loading}
-                        className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700"
+                        className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         <Save size={17} />
-                        Save Changes
+                        {loading ? "Saving..." : "Save Changes"}
                     </button>
                 </div>
             </form>

@@ -49,3 +49,13 @@ export const updateProfile = async (profileData) => {
 
     return response.data
 }
+
+export const uploadAvatar = async (avatarFile) => {
+    const formData = new FormData();
+
+    formData.append("avatar", avatarFile);
+
+    const response = await api.post("/auth/upload-avatar", formData);
+
+    return response.data;
+};
