@@ -34,9 +34,9 @@ const TaskFilters = ({
                 className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm focus:border-violet-500"
             >
                 <option value="">All Statuses</option>
-                <option value="Todo">To Do</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Completed">Completed</option>
+                <option value="todo">To Do</option>
+                <option value="in-progress">In Progress</option>
+                <option value="completed">Completed</option>
             </select>
 
             {/* Priority Filter */}
@@ -46,9 +46,9 @@ const TaskFilters = ({
                 className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm focus:border-violet-500"
             >
                 <option value="">All Priorities</option>
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
             </select>
         </div>
     );

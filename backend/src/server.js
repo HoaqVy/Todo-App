@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 
 import authRoutes from "./routes/authRoutes.js";
+import taskRoutes from "./routes/taskRoutes.js";
 import { verifyEmailConnection } from "./services/emailServices.js";
 
 dotenv.config();
@@ -25,6 +26,7 @@ app.use(
 app.use(express.json());
 
 app.use("/api/auth", authRoutes)
+app.use("/api/tasks", taskRoutes)
 
 app.get("/api/test", (req, res) => {
     res.status(200).json({

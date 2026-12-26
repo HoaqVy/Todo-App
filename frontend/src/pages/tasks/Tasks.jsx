@@ -1,43 +1,22 @@
 
 import { useMemo, useState } from "react";
+import toast from "react-hot-toast";
+
 import { Plus, SlidersHorizontal } from "lucide-react";
 
 import TaskFilters from "../../components/tasks/TaskFilters";
 import TaskList from "../../components/tasks/TaskList";
+import { useEffect } from "react";
+import { createTask, getTasks } from "../../services/taskService";
+import TaskModal from "../../components/tasks/TaskModal";
 
-const sampleTasks = [
-    {
-        id: 1,
-        title: "Complete portfolio website",
-        dueDate: "Dec 05, 2026",
-        priority: "High",
-        status: "In Progress",
-    },
-    {
-        id: 2,
-        title: "Study React and Tailwind CSS",
-        dueDate: "Dec 06, 2026",
-        priority: "Medium",
-        status: "Todo",
-    },
-    {
-        id: 3,
-        title: "Prepare project documentation",
-        dueDate: "Dec 07, 2026",
-        priority: "Low",
-        status: "Completed",
-    },
-    {
-        id: 4,
-        title: "Review weekly tasks",
-        dueDate: "",
-        priority: "Medium",
-        status: "Todo",
-    },
-];
 
 const Tasks = () => {
-    const [tasks] = useState(sampleTasks);
+    const [tasks, setTasks] = useState([]);
+    const [loading, setLoading] = useState(false)
+
+    const [isModalOpen, setIsModalOpen] = useState(false)
+    const [creating, setCreating] = useState(false)
 
     // Filter states
     const [search, setSearch] = useState("");
@@ -60,6 +39,57 @@ const Tasks = () => {
             return matchSearch && matchStatus && matchPriority;
         });
     }, [tasks, search, status, priority]);
+
+    useEffect(() => {
+        const fetchTasks = async () => {
+            try {
+                setLoading(true)
+
+                const response = await getTasks()
+
+                setTasks(response.tasks || [])
+            } catch (error) {
+                console.error("Fetch tasks error:", error)
+
+                toast.error(
+                    error.response?.data?.message || "Unable to load tasks."
+                )
+            } finally {
+                setLoading(false)
+            }
+        }
+        fetchTasks()
+    }, [])
+
+    const handleCreateTask = async (taskData) => {
+        try {
+            setCreating(true)
+
+            const response = await createTask(taskData)
+
+            setTasks((previous) => [
+                response.task,
+                ...previous
+            ])
+
+            toast.success(
+                response.message || "Task created successfully"
+            )
+
+            setIsModalOpen(false)
+
+            return true
+        } catch (error) {
+            console.error("Create task error:", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to create task"
+            )
+            return false
+        } finally {
+            setCreating(false)
+        }
+    }
 
     // Clear filters
     const handleClearFilters = () => {
@@ -85,6 +115,7 @@ const Tasks = () => {
 
                 <button
                     type="button"
+                    onClick={() => setIsModalOpen(true)}
                     className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700"
                 >
                     <Plus size={18} />
@@ -125,8 +156,22 @@ const Tasks = () => {
             </div>
 
             {/* Task List */}
-            <TaskList tasks={filteredTasks} />
+            {loading ? (
+                <div className="rounded-xl border border-slate-200 bg-white py-12 text-center">
+                    <p className="text-sm font-medium text-slate-500">
+                        Loading tasks...
+                    </p>
+                </div>
+            ) : (
+                <TaskList tasks={filteredTasks} />
+            )}
 
+            <TaskModal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                onSubmit={handleCreateTask}
+                loading={creating}
+            />
         </div>
     );
 };
