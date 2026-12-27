@@ -1,10 +1,10 @@
 
-import { CalendarDays, Flag } from "lucide-react";
+import { CalendarDays, Flag, Pencil, Trash2 } from "lucide-react";
 
 const priorityStyles = {
-    High: "bg-red-50 text-red-600",
-    Medium: "bg-amber-50 text-amber-600",
-    Low: "bg-green-50 text-green-600",
+    high: "bg-red-50 text-red-600",
+    medium: "bg-amber-50 text-amber-600",
+    low: "bg-green-50 text-green-600",
 };
 
 const statusLabels = {
@@ -13,8 +13,8 @@ const statusLabels = {
     completed: "Completed"
 }
 
-const TaskItem = ({ task }) => {
-    const isCompleted = task.status === "Completed";
+const TaskItem = ({ task, onEdit, onDelete, onToggleStatus }) => {
+    const isCompleted = task.status === "completed";
 
     const formattedDate = task.dueDate
         ? new Date(task.dueDate).toLocaleDateString("en-US", {
@@ -30,7 +30,7 @@ const TaskItem = ({ task }) => {
             <input
                 type="checkbox"
                 checked={isCompleted}
-                readOnly
+                onChange={() => onToggleStatus(task)}
                 aria-label={`Mark ${task.title} as completed`}
                 className="h-4 w-4 cursor-pointer accent-violet-600"
             />
@@ -71,6 +71,23 @@ const TaskItem = ({ task }) => {
             >
                 {task.priority}
             </span>
+
+            <button
+                type="button"
+                onClick={() => onEdit(task)}
+                aria-label={`Edit ${task.title}`}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-violet-50 hover:text-violet-600"
+            >
+                <Pencil size={17} />
+            </button>
+
+            <button
+                type="button"
+                onClick={() => onDelete(task)}
+                aria-label={`Delete ${task.title}`}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600">
+                <Trash2 size={17} />
+            </button>
         </div>
     );
 };

@@ -20,6 +20,7 @@ const TaskFilters = ({
 
                 <input
                     type="text"
+                    aria-label="Search tasks by title"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Search tasks..."

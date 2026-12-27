@@ -1,6 +1,6 @@
 
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
 const initialFormData = {
@@ -11,8 +11,25 @@ const initialFormData = {
     dueDate: ""
 }
 
-const TaskModal = ({ isOpen, onClose, onSubmit, loading }) => {
+const TaskModal = ({ isOpen, onClose, onSubmit, loading, editingTask }) => {
     const [formData, setFormData] = useState(initialFormData)
+
+    useEffect(() => {
+        if (editingTask) {
+            setFormData({
+                title: editingTask.title || "",
+                description: editingTask.description || "",
+                status: editingTask.status || "todo",
+                priority: editingTask.priority || "medium",
+                dueDate: editingTask.dueDate
+                    ? new Date(editingTask.dueDate).toISOString().split("T")[0]
+                    : ""
+            })
+        } else {
+            setFormData(initialFormData)
+        }
+    }, [editingTask, isOpen])
+
 
     if (!isOpen) return null
 
@@ -45,6 +62,7 @@ const TaskModal = ({ isOpen, onClose, onSubmit, loading }) => {
         setFormData(initialFormData)
         onClose()
     }
+
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -177,7 +195,7 @@ const TaskModal = ({ isOpen, onClose, onSubmit, loading }) => {
                             type="submit"
                             disabled={loading || !formData.title.trim()}
                             className="rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60">
-                            {loading ? "Createing..." : "Create Task"}
+                            {loading ? "Processing..." : editingTask ? "Save Changes" : "Create Task"}
                         </button>
                     </div>
                 </form>

@@ -1,9 +1,9 @@
 
 import TaskItem from "./TaskItem";
 
-const TaskList = ({ tasks = [] }) => {
+const TaskList = ({ tasks, onEdit, onDelete, onToggleStatus }) => {
     // Empty State
-    if (tasks.length === 0) {
+    if (!tasks.length) {
         return (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-12 text-center">
                 <h3 className="font-semibold text-slate-700">
@@ -23,6 +23,9 @@ const TaskList = ({ tasks = [] }) => {
             {tasks.map((task) => (
                 <TaskItem
                     key={task._id || task.id}
+                    onEdit={onEdit}
+                    onDelete={onDelete}
+                    onToggleStatus={onToggleStatus}
                     task={task}
                 />
             ))}

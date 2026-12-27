@@ -7,8 +7,9 @@ import { Plus, SlidersHorizontal } from "lucide-react";
 import TaskFilters from "../../components/tasks/TaskFilters";
 import TaskList from "../../components/tasks/TaskList";
 import { useEffect } from "react";
-import { createTask, getTasks } from "../../services/taskService";
+import { createTask, deleteTask, getTasks, updateTask } from "../../services/taskService";
 import TaskModal from "../../components/tasks/TaskModal";
+import DeleteTaskModal from "./DeleteTaskModal";
 
 
 const Tasks = () => {
@@ -17,6 +18,13 @@ const Tasks = () => {
 
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [creating, setCreating] = useState(false)
+
+    const [editingTask, setEditingTask] = useState(null)
+    const [updating, setUpdating] = useState(false)
+
+    const [deleting, setDeleting] = useState(false)
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+    const [selectedTask, setSelectedTask] = useState(null)
 
     // Filter states
     const [search, setSearch] = useState("");
@@ -91,6 +99,101 @@ const Tasks = () => {
         }
     }
 
+    const handleEditTask = (task) => {
+        setEditingTask(task)
+        setIsModalOpen(true)
+    }
+
+    const handleUpdateTask = async (taskData) => {
+        try {
+            setUpdating(true)
+
+            const response = await updateTask(editingTask._id, taskData)
+
+            setTasks((previous) => previous.map((task) =>
+                task._id === editingTask._id
+                    ? response.task
+                    : task
+            ))
+
+            toast.success(response.message || "Task updated successfully")
+
+            setIsModalOpen(false)
+            setEditingTask(null)
+
+            return true
+        } catch (error) {
+            console.error("Update task error:", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to update task"
+            )
+
+            return false
+        } finally {
+            setUpdating(false)
+        }
+    }
+
+    const handleDeleteTask = async (task) => {
+        if (!task || deleting) return;
+        try {
+            setDeleting(true)
+
+            const response = await deleteTask(task._id)
+
+            setTasks((previous) =>
+                previous.filter((item) => item._id !== task._id)
+            );
+
+            toast.success(response.message || "Task deleted successfully")
+
+            setIsDeleteModalOpen(false)
+            setSelectedTask(null)
+
+        } catch (error) {
+            console.error("Delete task error:", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to delete task"
+            )
+        } finally {
+            setDeleting(false)
+        }
+    }
+
+    const handleOpenDeleteModal = (task) => {
+        setSelectedTask(task)
+        setIsDeleteModalOpen(true)
+    }
+
+    const handleToggleStatus = async (task) => {
+        try {
+            const newStatus =
+                task.status === "completed" ? "todo" : "completed"
+
+            const response = await updateTask(task._id, {
+                status: newStatus
+            })
+
+            setTasks((previous) =>
+                previous.map((item) =>
+                    item._id === task._id
+                        ? response.task
+                        : item
+                )
+            )
+
+            toast.success("Task status updated successfully")
+        } catch (error) {
+            console.error("Toggle task status error:", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to update task status"
+            )
+        }
+    }
+
     // Clear filters
     const handleClearFilters = () => {
         setSearch("");
@@ -115,7 +218,10 @@ const Tasks = () => {
 
                 <button
                     type="button"
-                    onClick={() => setIsModalOpen(true)}
+                    onClick={() => {
+                        setIsModalOpen(true)
+                        setEditingTask(null)
+                    }}
                     className="flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-700"
                 >
                     <Plus size={18} />
@@ -163,14 +269,33 @@ const Tasks = () => {
                     </p>
                 </div>
             ) : (
-                <TaskList tasks={filteredTasks} />
+                <TaskList
+                    tasks={filteredTasks}
+                    onEdit={handleEditTask}
+                    onDelete={handleOpenDeleteModal}
+                    onToggleStatus={handleToggleStatus}
+                />
             )}
 
             <TaskModal
                 isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                onSubmit={handleCreateTask}
-                loading={creating}
+                onClose={() => {
+                    setIsModalOpen(false)
+                    setEditingTask(null)
+                }}
+                onSubmit={editingTask ? handleUpdateTask : handleCreateTask}
+                loading={creating || updating}
+                editingTask={editingTask}
+            />
+
+            <DeleteTaskModal
+                isOpen={isDeleteModalOpen}
+                onClose={() => {
+                    setIsDeleteModalOpen(false)
+                    setSelectedTask(null)
+                }}
+                onConfirm={() => handleDeleteTask(selectedTask)}
+                loading={deleting}
             />
         </div>
     );
