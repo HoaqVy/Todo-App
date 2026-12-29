@@ -1,27 +1,35 @@
 
 import { CheckCircle2, Clock3, CircleDashed } from "lucide-react";
 
-const ProgressOverview = () => {
-    const progress = 50;
+const ProgressOverview = ({
+    completedTasks,
+    inProgressTasks,
+    pendingTasks,
+    completionRate
+}) => {
+    const progress = Math.min(100, Math.max(0, completionRate || 0));
 
     const progressItems = [
         {
             label: "Completed",
-            value: 12,
+            value: completedTasks,
             icon: CheckCircle2,
             color: "bg-emerald-500",
+            textColor: "text-emerald-500",
         },
         {
             label: "In Progress",
-            value: 8,
+            value: inProgressTasks,
             icon: Clock3,
             color: "bg-blue-500",
+            textColor: "text-blue-500",
         },
         {
             label: "To Do",
-            value: 4,
+            value: pendingTasks,
             icon: CircleDashed,
             color: "bg-amber-500",
+            textColor: "text-amber-500",
         },
     ];
 
