@@ -1,57 +1,161 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
 
 import TaskFilters from "../../components/tasks/TaskFilters";
 import TaskList from "../../components/tasks/TaskList";
+import { deleteTask, getTasks, updateTask } from "../../services/taskService";
+import toast from "react-hot-toast";
+import TaskModal from "../../components/tasks/TaskModal";
+import DeleteTaskModal from "./DeleteTaskModal";
 
-const sampleTasks = [
-    {
-        id: 1,
-        title: "Complete portfolio website",
-        dueDate: "2026-12-03",
-        priority: "High",
-        status: "In Progress",
-    },
-    {
-        id: 2,
-        title: "Study React and Tailwind CSS",
-        dueDate: "2026-12-03",
-        priority: "Medium",
-        status: "Todo",
-    },
-    {
-        id: 3,
-        title: "Prepare project documentation",
-        dueDate: "2026-12-03",
-        priority: "Low",
-        status: "Completed",
-    },
-    {
-        id: 4,
-        title: "Review weekly tasks",
-        dueDate: "2026-12-05",
-        priority: "Medium",
-        status: "Todo",
-    },
-];
 
 const TodayTasks = () => {
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("");
     const [priority, setPriority] = useState("");
+    const [tasks, setTasks] = useState([])
+    const [loading, setLoading] = useState(false)
+    const [isModalOpen, setIsModalOpen] = useState(false)
 
-    // Get today's date in YYYY-MM-DD format
-    const today = new Date().toLocaleDateString("en-CA");
+    const [editingTask, setEditingTask] = useState(null)
+    const [updating, setUpdating] = useState(false)
+    const [deleting, setDeleting] = useState(false)
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+    const [selectedTask, setSelectedTask] = useState(null)
 
-    // Get today's tasks
-    const todayTasks = useMemo(() => {
-        return sampleTasks.filter(
-            (task) =>
-                task.dueDate === today &&
-                task.status !== "Completed"
-        );
-    }, [today]);
+
+    useEffect(() => {
+        const fetchTasks = async () => {
+            try {
+                setLoading(true)
+
+                const response = await getTasks()
+
+                setTasks(response.tasks || [])
+            } catch (error) {
+                console.error("Fetch today tasks error", error)
+
+                toast.error(
+                    error.response?.data?.message || "Unable to load today's tasks"
+                )
+            } finally {
+                setLoading(false)
+            }
+        }
+        fetchTasks()
+    }, [])
+
+    const handleEditTask = (task) => {
+        setEditingTask(task)
+        setIsModalOpen(true)
+    }
+
+    const handleUpdateTask = async (taskData) => {
+        try {
+            setUpdating(true)
+
+            const response = await updateTask(editingTask._id, taskData)
+
+            setTasks((previous) =>
+                previous.map((task) =>
+                    task._id === editingTask._id
+                        ? response.task
+                        : task
+                ))
+            toast.success(
+                response.message || "Task update successfully"
+            )
+            setEditingTask(null)
+            setIsModalOpen(false)
+
+            return true
+        } catch (error) {
+            console.error("Update today task error:", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to update task"
+            )
+            return false
+        } finally {
+            setUpdating(false)
+        }
+    }
+
+    const handleOpenDeleteModal = (task) => {
+        setSelectedTask(task)
+        setIsDeleteModalOpen(true)
+    }
+
+    const handleDeleteTask = async (task) => {
+        if (!task || deleting) return
+
+        try {
+            setDeleting(true)
+
+            const response = await deleteTask(task._id)
+
+            setTasks((previous) =>
+                previous.filter((item) => item._id !== task._id)
+            )
+
+            toast.success(
+                response.message || "Task deleted succesfully"
+            )
+
+            setIsDeleteModalOpen(false)
+            setSelectedTask(null)
+        } catch (error) {
+            console.error("Delete today task error: ", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to delet task"
+            )
+        } finally {
+            setDeleting(false)
+        }
+    }
+
+    const handleToggleStatus = async (task) => {
+        try {
+            const newStatus = task.status === "completed" ? "todo" : "completed"
+
+            const response = await updateTask(task._id, {
+                status: newStatus
+            })
+
+            setTasks((previous) =>
+                previous.map((item) =>
+                    item._id === task._id ? response.task : item
+                )
+            )
+            toast.success("Task status updated successfully")
+        } catch (error) {
+            console.error("Toggle today task status error:", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to update task status"
+            )
+        }
+    }
+
+    // Get today's date 
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+
+    const todayTimestamp = today.getTime()
+
+    // Get today tasks
+    const todayTasks = tasks.filter((task) => {
+        if (!task.dueDate || task.status === "completed") {
+            return false;
+        }
+
+        const dueDate = new Date(task.dueDate);
+        dueDate.setHours(0, 0, 0, 0);
+
+        return dueDate.getTime() === todayTimestamp;
+    });
 
     // Apply filters
     const filteredTasks = useMemo(() => {
@@ -88,7 +192,12 @@ const TodayTasks = () => {
                 </div>
 
                 <p className="mt-4 text-sm text-slate-400">
-                    {today}
+                    {today.toLocaleDateString("en-US", {
+                        weekday: "long",
+                        month: "long",
+                        day: "numeric",
+                        year: "numeric"
+                    })}
                 </p>
             </div>
 
@@ -114,7 +223,33 @@ const TodayTasks = () => {
             </div>
 
             {/* Task List */}
-            <TaskList tasks={filteredTasks} />
+            <TaskList
+                tasks={filteredTasks}
+                onEdit={handleEditTask}
+                onDelete={handleOpenDeleteModal}
+                onToggleStatus={handleToggleStatus}
+            />
+
+            <TaskModal
+                isOpen={isModalOpen}
+                onClose={() => {
+                    setIsModalOpen(false)
+                    setEditingTask(null)
+                }}
+                onSubmit={handleUpdateTask}
+                loading={updating}
+                editingTask={editingTask}
+            />
+
+            <DeleteTaskModal
+                isOpen={isDeleteModalOpen}
+                onClose={() => {
+                    setIsDeleteModalOpen(false)
+                    setSelectedTask(null)
+                }}
+                onConfirm={() => handleDeleteTask(selectedTask)}
+                loading={deleting}
+            />
         </div>
     );
 };
