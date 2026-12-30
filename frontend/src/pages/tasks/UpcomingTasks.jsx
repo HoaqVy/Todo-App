@@ -1,58 +1,161 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarClock } from "lucide-react";
 
 import TaskFilters from "../../components/tasks/TaskFilters";
 import TaskList from "../../components/tasks/TaskList";
+import { deleteTask, getTasks, updateTask } from "../../services/taskService";
 
-const sampleTasks = [
-    {
-        id: 1,
-        title: "Complete portfolio website",
-        dueDate: "2026-12-05",
-        priority: "High",
-        status: "In Progress",
-    },
-    {
-        id: 2,
-        title: "Study React and Tailwind CSS",
-        dueDate: "2026-12-06",
-        priority: "Medium",
-        status: "Todo",
-    },
-    {
-        id: 3,
-        title: "Prepare project documentation",
-        dueDate: "2026-12-07",
-        priority: "Low",
-        status: "Completed",
-    },
-    {
-        id: 4,
-        title: "Review weekly tasks",
-        dueDate: "",
-        priority: "Medium",
-        status: "Todo",
-    },
-];
+import toast from "react-hot-toast";
+import TaskModal from "../../components/tasks/TaskModal";
+import DeleteTaskModal from "./DeleteTaskModal";
+
 
 const UpcomingTasks = () => {
     const [search, setSearch] = useState("");
-    const [status, setStatus] = useState("");
-    const [priority, setPriority] = useState("");
+    const [status, setStatus] = useState("all");
+    const [priority, setPriority] = useState("all");
+    const [tasks, setTasks] = useState([])
+    const [loading, setLoading] = useState(false)
 
-    // Get today's date
-    const today = new Date().toLocaleDateString("en-CA");
+    const [isModalOpen, setIsModalOpen] = useState(false)
+    const [editingTask, setEditingTask] = useState(null)
 
-    // Get upcoming tasks
-    const upcomingTasks = useMemo(() => {
-        return sampleTasks.filter(
-            (task) =>
-                task.dueDate &&
-                task.dueDate > today &&
-                task.status !== "Completed"
-        );
-    }, [today]);
+    const [updating, setUpdating] = useState(false)
+
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+    const [selectedTask, setSelectedTask] = useState(null)
+    const [deleting, setDeleting] = useState(false)
+
+    useEffect(() => {
+        const fetchTasks = async () => {
+            try {
+                setLoading(true)
+
+                const response = await getTasks()
+
+                setTasks(response.tasks || [])
+            } catch (error) {
+                console.error("Fetch upcoming tasks error:", error)
+
+                toast.error(
+                    error.response?.data?.message || "Unable to load upcoming tasks"
+                )
+            } finally {
+                setLoading(false)
+            }
+        }
+        fetchTasks()
+    }, [])
+
+    const handleEditTask = (task) => {
+        setEditingTask(task)
+        setIsModalOpen(true)
+    }
+
+    const handleUpdateTask = async (taskData) => {
+        try {
+            setUpdating(true)
+
+            const response = await updateTask(editingTask._id, taskData)
+
+            setTasks((prevTasks) =>
+                prevTasks.map((task) =>
+                    task._id === editingTask._id ? response.task : task
+                )
+            )
+
+            toast.success("Tasks updated successfully")
+
+            setIsModalOpen(false)
+            setEditingTask(null)
+
+            return true
+        } catch (error) {
+            console.error("Update task error:", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to update task."
+            )
+
+            return false
+        } finally {
+            setUpdating(false)
+        }
+    }
+
+    const handleOpenDeleteModal = (task) => {
+        setSelectedTask(task)
+        setIsDeleteModalOpen(true)
+    }
+
+    const handleDeleteTask = async () => {
+        if (!selectedTask) return
+
+        try {
+            setDeleting(true)
+
+            await deleteTask(selectedTask._id)
+
+            setTasks((prevTasks) =>
+                prevTasks.filter((task) => task._id !== selectedTask._id)
+            )
+
+            toast.success("Task deleted successfully")
+
+            setIsDeleteModalOpen(false)
+            setSelectedTask(null)
+
+        } catch (error) {
+            console.error("Delete task error:", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to delete task."
+            )
+        } finally {
+            setDeleting(false)
+        }
+    }
+
+    const handleToggleStatus = async (task) => {
+        const newStatus = task.status === "completed" ? "todo" : "completed"
+
+        try {
+            const response = await updateTask(task._id, {
+                status: newStatus
+            })
+
+            setTasks((prevTasks) =>
+                prevTasks.map((item) =>
+                    item._id === task._id ? response.task : item
+                )
+            )
+
+            toast.success("Task status updated successfully")
+        } catch (error) {
+            console.error("Toggle task status error:", error)
+
+            toast.error(
+                error.response?.data?.message || "Unable to update task status"
+            )
+        }
+    }
+
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+
+    const todayTimestamp = today.getTime()
+
+    const upcomingTasks = tasks.filter((task) => {
+        if (!task.dueDate || task.status === "completed") {
+            return false
+        }
+
+        const dueDate = new Date(task.dueDate)
+        dueDate.setHours(0, 0, 0, 0)
+
+        return dueDate.getTime() > todayTimestamp
+    })
 
     // Apply filters
     const filteredTasks = useMemo(() => {
@@ -61,8 +164,8 @@ const UpcomingTasks = () => {
                 .toLowerCase()
                 .includes(search.toLowerCase().trim());
 
-            const matchStatus = !status || task.status === status;
-            const matchPriority = !priority || task.priority === priority;
+            const matchStatus = status === "all" || task.status === status;
+            const matchPriority = priority === "all" || task.priority === priority;
 
             return matchSearch && matchStatus && matchPriority;
         });
@@ -109,7 +212,33 @@ const UpcomingTasks = () => {
             </div>
 
             {/* Task List */}
-            <TaskList tasks={filteredTasks} />
+            <TaskList
+                tasks={filteredTasks}
+                onEdit={handleEditTask}
+                onDelete={handleOpenDeleteModal}
+                onToggleStatus={handleToggleStatus}
+            />
+
+            <TaskModal
+                isOpen={isModalOpen}
+                onClose={() => {
+                    setIsModalOpen(false)
+                    setEditingTask(null)
+                }}
+                onSubmit={handleUpdateTask}
+                loading={updating}
+                editingTask={editingTask}
+            />
+
+            <DeleteTaskModal
+                isOpen={isDeleteModalOpen}
+                onClose={() => {
+                    setIsDeleteModalOpen(false)
+                    setSelectedTask(null)
+                }}
+                onConfirm={handleDeleteTask}
+                loading={deleting}
+            />
         </div>
     );
 };
