@@ -212,12 +212,18 @@ const UpcomingTasks = () => {
             </div>
 
             {/* Task List */}
-            <TaskList
-                tasks={filteredTasks}
-                onEdit={handleEditTask}
-                onDelete={handleOpenDeleteModal}
-                onToggleStatus={handleToggleStatus}
-            />
+            {loading ? (
+                <div className="py-10 text-center text-slate-500">
+                    Loading upcoming tasks...
+                </div>
+            ) : (
+                <TaskList
+                    tasks={filteredTasks}
+                    onEdit={handleEditTask}
+                    onDelete={handleOpenDeleteModal}
+                    onToggleStatus={handleToggleStatus}
+                />
+            )}
 
             <TaskModal
                 isOpen={isModalOpen}

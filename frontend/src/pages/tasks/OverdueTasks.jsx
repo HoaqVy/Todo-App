@@ -5,41 +5,21 @@ import { AlertCircle } from "lucide-react";
 import TaskFilters from "../../components/tasks/TaskFilters";
 import TaskList from "../../components/tasks/TaskList";
 
-const sampleTasks = [
-    {
-        id: 1,
-        title: "Submit project proposal",
-        dueDate: "2026-12-01",
-        priority: "High",
-        status: "Todo",
-    },
-    {
-        id: 2,
-        title: "Complete UI design",
-        dueDate: "2026-12-02",
-        priority: "Medium",
-        status: "In Progress",
-    },
-    {
-        id: 3,
-        title: "Prepare project documentation",
-        dueDate: "2026-12-02",
-        priority: "Low",
-        status: "Completed",
-    },
-    {
-        id: 4,
-        title: "Study React fundamentals",
-        dueDate: "2026-12-05",
-        priority: "Medium",
-        status: "Todo",
-    },
-];
 
 const OverdueTasks = () => {
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("");
     const [priority, setPriority] = useState("");
+
+    const [tasks, setTasks] = useState([])
+    const [loading, setLoading] = useState(false)
+    const [isModalOpen, setIsModalOpen] = useState(false)
+    const [editingTask, setEditingTask] = useState(null)
+    const [updating, setUpdating] = useState(false)
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+    const [selectedTask, setSelectedTask] = useState(false)
+    const [deleting, setDeleting] = useState(false)
+
 
     // Get today's date
     const today = new Date().toLocaleDateString("en-CA");
