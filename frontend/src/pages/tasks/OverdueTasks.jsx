@@ -125,7 +125,7 @@ const OverdueTasks = () => {
             )
             toast.success("Task status updated successfully")
         } catch (error) {
-            console.error("Toggletask status update error:", error)
+            console.error("Toggle task status update error:", error)
 
             toast.error(
                 error.response?.data?.message || "Unable to update task status"
