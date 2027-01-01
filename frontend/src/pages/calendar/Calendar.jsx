@@ -12,7 +12,6 @@ import toast from "react-hot-toast";
 import TaskModal from "../../components/tasks/TaskModal";
 import DeleteTaskModal from "../tasks/DeleteTaskModal";
 
-
 const weekDays = [
     "Mon",
     "Tue",
@@ -151,7 +150,6 @@ const Calendar = () => {
             )
         }
     }
-
 
     const today = formatDateKey(new Date());
 
